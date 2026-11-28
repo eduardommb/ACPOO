@@ -42,5 +42,15 @@ public class SeguradoEmpresa extends Segurado implements Serializable {
 	public void setDataAbertura(LocalDate dataAbertura) {
 		setDataCriacao(dataAbertura);
 	}
+
+	@Override
+	public boolean isEmpresa() {
+		return true;
+	}
+
+	@Override
+	public String getIdUnico() {
+		return cnpj;
+	}
 }
 

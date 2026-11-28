@@ -9,6 +9,8 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -27,6 +29,7 @@ import br.edu.cs.poo.ac.seguro.mediators.StringUtils;
 public class TelaApolice extends JFrame {
 
 	private static final long serialVersionUID = 1L;
+	private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	// Atributos de persistência (Requisito 4)
 	private ApoliceDAO apoliceDAO = new ApoliceDAO();
@@ -41,10 +44,11 @@ public class TelaApolice extends JFrame {
 	private JButton btnVerificarVeiculo = new JButton("Verificar Veículo");
 	private JLabel lblDadosVeiculo = new JLabel("Nenhum veículo selecionado");
 
-	// Valores Financeiros da Apólice (Requisito 5)
+	// Valores Financeiros e Vigência da Apólice (Requisito 5)
 	private JTextField txtValorFranquia = new JTextField(12);
 	private JTextField txtValorPremio = new JTextField(12);
 	private JTextField txtValorMaximoSegurado = new JTextField(12);
+	private JTextField txtDataInicioVigencia = new JTextField(10); // dd/MM/yyyy
 
 	// Botões CRUD (Requisito 3)
 	private JButton btnIncluir = new JButton("Incluir");
@@ -61,8 +65,8 @@ public class TelaApolice extends JFrame {
 
 	private void configurarJanela() {
 		setTitle("Gestão de Apólices de Seguro");
-		setSize(650, 480);
-		setMinimumSize(new Dimension(580, 420));
+		setSize(650, 500);
+		setMinimumSize(new Dimension(580, 440));
 		setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
 		setLocationRelativeTo(null);
 	}
@@ -110,9 +114,9 @@ public class TelaApolice extends JFrame {
 		gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 1.0;
 		painelCentro.add(painelVeiculo, gbc);
 
-		// Seção 2: Condições Financeiras
+		// Seção 2: Condições Financeiras e Vigência
 		JPanel painelFinanceiro = new JPanel(new GridBagLayout());
-		painelFinanceiro.setBorder(BorderFactory.createTitledBorder("Condições Financeiras"));
+		painelFinanceiro.setBorder(BorderFactory.createTitledBorder("Condições Financeiras e Vigência"));
 		GridBagConstraints gbcF = new GridBagConstraints();
 		gbcF.insets = new Insets(5, 5, 5, 5);
 		gbcF.fill = GridBagConstraints.HORIZONTAL;
@@ -131,6 +135,11 @@ public class TelaApolice extends JFrame {
 		painelFinanceiro.add(new JLabel("Valor Máximo Segurado (R$):"), gbcF);
 		gbcF.gridx = 1;
 		painelFinanceiro.add(txtValorMaximoSegurado, gbcF);
+
+		gbcF.gridx = 0; gbcF.gridy = 3;
+		painelFinanceiro.add(new JLabel("Início da Vigência (dd/MM/yyyy):"), gbcF);
+		gbcF.gridx = 1;
+		painelFinanceiro.add(txtDataInicioVigencia, gbcF);
 
 		gbc.gridx = 0; gbc.gridy = 1;
 		painelCentro.add(painelFinanceiro, gbc);
@@ -244,12 +253,9 @@ public class TelaApolice extends JFrame {
 
 		Veiculo v = veiculoDAO.buscar(placa);
 		if (v != null) {
-			String prop = "";
-			if (v.getProprietarioPessoa() != null) {
-				prop = "Proprietário: " + v.getProprietarioPessoa().getNome();
-			} else if (v.getProprietarioEmpresa() != null) {
-				prop = "Proprietário: " + v.getProprietarioEmpresa().getNome();
-			}
+			String prop = v.getProprietario() != null
+					? "Proprietário: " + v.getProprietario().getNome()
+					: "";
 			String cat = v.getCategoria() != null ? v.getCategoria().getNome() : "";
 			lblDadosVeiculo.setText(String.format("Veículo: Ano %d | Categoria: %s | %s", v.getAno(), cat, prop));
 			lblDadosVeiculo.setForeground(new Color(22, 101, 52));
@@ -283,9 +289,20 @@ public class TelaApolice extends JFrame {
 		BigDecimal maximoSegurado = parseBigDecimal(txtValorMaximoSegurado.getText().trim(), "Valor Máximo Segurado");
 		if (maximoSegurado == null) return null;
 
-		Apolice apolice = new Apolice(v, franquia, premio, maximoSegurado);
-		apolice.setNumero(numero);
-		return apolice;
+		LocalDate dataInicioVigencia = null;
+		String dataStr = txtDataInicioVigencia.getText().trim();
+		if (StringUtils.ehNuloOuBranco(dataStr)) {
+			JOptionPane.showMessageDialog(this, "Data de início de vigência deve ser informada (dd/MM/yyyy).", "Campo Obrigatório", JOptionPane.ERROR_MESSAGE);
+			return null;
+		}
+		try {
+			dataInicioVigencia = LocalDate.parse(dataStr, DATE_FORMATTER);
+		} catch (Exception ex) {
+			JOptionPane.showMessageDialog(this, "Data de início de vigência inválida. Use dd/MM/yyyy.", "Formato Inválido", JOptionPane.ERROR_MESSAGE);
+			return null;
+		}
+
+		return new Apolice(numero, v, franquia, premio, maximoSegurado, dataInicioVigencia);
 	}
 
 	private BigDecimal parseBigDecimal(String str, String nomeCampo) {
@@ -320,6 +337,7 @@ public class TelaApolice extends JFrame {
 		txtValorFranquia.setText(ap.getValorFranquia() != null ? ap.getValorFranquia().toPlainString() : "0.00");
 		txtValorPremio.setText(ap.getValorPremio() != null ? ap.getValorPremio().toPlainString() : "0.00");
 		txtValorMaximoSegurado.setText(ap.getValorMaximoSegurado() != null ? ap.getValorMaximoSegurado().toPlainString() : "0.00");
+		txtDataInicioVigencia.setText(ap.getDataInicioVigencia() != null ? ap.getDataInicioVigencia().format(DATE_FORMATTER) : "");
 	}
 
 	private void limparFormulario() {
@@ -331,6 +349,7 @@ public class TelaApolice extends JFrame {
 		txtValorFranquia.setText("0.00");
 		txtValorPremio.setText("0.00");
 		txtValorMaximoSegurado.setText("0.00");
+		txtDataInicioVigencia.setText(LocalDate.now().format(DATE_FORMATTER));
 
 		btnIncluir.setEnabled(true);
 		btnAlterar.setEnabled(false);

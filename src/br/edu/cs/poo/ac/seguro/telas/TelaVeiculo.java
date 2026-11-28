@@ -28,6 +28,7 @@ import javax.swing.SpinnerNumberModel;
 
 import br.edu.cs.poo.ac.seguro.daos.VeiculoDAO;
 import br.edu.cs.poo.ac.seguro.entidades.CategoriaVeiculo;
+import br.edu.cs.poo.ac.seguro.entidades.Segurado;
 import br.edu.cs.poo.ac.seguro.entidades.SeguradoEmpresa;
 import br.edu.cs.poo.ac.seguro.entidades.SeguradoPessoa;
 import br.edu.cs.poo.ac.seguro.entidades.Veiculo;
@@ -322,24 +323,23 @@ public class TelaVeiculo extends JFrame {
 		CategoriaVeiculo categoria = (CategoriaVeiculo) cbCategoria.getSelectedItem();
 
 		String doc = txtDocumento.getText().trim();
-		SeguradoPessoa pessoa = null;
-		SeguradoEmpresa empresa = null;
+		Segurado proprietario = null;
 
 		if (rbPessoaFisica.isSelected()) {
-			pessoa = seguradoPessoaMediator.buscarSeguradoPessoa(doc);
-			if (pessoa == null) {
+			proprietario = seguradoPessoaMediator.buscarSeguradoPessoa(doc);
+			if (proprietario == null) {
 				JOptionPane.showMessageDialog(this, "Proprietário Pessoa Física com CPF '" + doc + "' não foi encontrado.", "Proprietário Inválido", JOptionPane.ERROR_MESSAGE);
 				return null;
 			}
 		} else {
-			empresa = seguradoEmpresaMediator.buscarSeguradoEmpresa(doc);
-			if (empresa == null) {
+			proprietario = seguradoEmpresaMediator.buscarSeguradoEmpresa(doc);
+			if (proprietario == null) {
 				JOptionPane.showMessageDialog(this, "Proprietário Empresa com CNPJ '" + doc + "' não foi encontrada.", "Proprietário Inválido", JOptionPane.ERROR_MESSAGE);
 				return null;
 			}
 		}
 
-		return new Veiculo(placa, ano, empresa, pessoa, categoria);
+		return new Veiculo(placa, ano, proprietario, categoria);
 	}
 
 	private void preencherCampos(Veiculo v) {
@@ -349,17 +349,20 @@ public class TelaVeiculo extends JFrame {
 			cbCategoria.setSelectedItem(v.getCategoria());
 		}
 
-		if (v.getProprietarioPessoa() != null) {
+		Segurado prop = v.getProprietario();
+		if (prop != null && !prop.isEmpresa()) {
+			SeguradoPessoa pessoa = (SeguradoPessoa) prop;
 			rbPessoaFisica.setSelected(true);
 			lblDocumento.setText("CPF do Proprietário:");
-			txtDocumento.setText(v.getProprietarioPessoa().getCpf());
-			lblNomeProprietario.setText("Proprietário: " + v.getProprietarioPessoa().getNome() + " (CPF: " + v.getProprietarioPessoa().getCpf() + ")");
+			txtDocumento.setText(pessoa.getCpf());
+			lblNomeProprietario.setText("Proprietário: " + pessoa.getNome() + " (CPF: " + pessoa.getCpf() + ")");
 			lblNomeProprietario.setForeground(new Color(22, 101, 52));
-		} else if (v.getProprietarioEmpresa() != null) {
+		} else if (prop != null && prop.isEmpresa()) {
+			SeguradoEmpresa empresa = (SeguradoEmpresa) prop;
 			rbPessoaJuridica.setSelected(true);
 			lblDocumento.setText("CNPJ do Proprietário:");
-			txtDocumento.setText(v.getProprietarioEmpresa().getCnpj());
-			lblNomeProprietario.setText("Proprietário: " + v.getProprietarioEmpresa().getNome() + " (CNPJ: " + v.getProprietarioEmpresa().getCnpj() + ")");
+			txtDocumento.setText(empresa.getCnpj());
+			lblNomeProprietario.setText("Proprietário: " + empresa.getNome() + " (CNPJ: " + empresa.getCnpj() + ")");
 			lblNomeProprietario.setForeground(new Color(22, 101, 52));
 		} else {
 			txtDocumento.setText("");
